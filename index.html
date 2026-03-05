@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Food Run Game</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+
+body{
+margin:0;
+overflow:hidden;
+font-family:Arial;
+background:#111;
+color:white;
+text-align:center;
+}
+
+video{
+position:absolute;
+width:100vw;
+height:100vh;
+object-fit:cover;
+transform:scaleX(-1);
+}
+
+canvas{
+position:absolute;
+width:100vw;
+height:100vh;
+pointer-events:none;
+}
+
+#ui{
+position:absolute;
+top:20px;
+width:100%;
+display:flex;
+justify-content:space-between;
+padding:0 40px;
+font-size:28px;
+font-weight:bold;
+}
+
+#food{
+position:absolute;
+top:120px;
+width:100%;
+text-align:center;
+font-size:60px;
+}
+
+#answers{
+position:absolute;
+bottom:80px;
+width:100%;
+display:flex;
+justify-content:space-around;
+font-size:40px;
+font-weight:bold;
+}
+
+.left{color:#4cff4c}
+.right{color:#ff4c4c}
+
+#leaderboard{
+position:absolute;
+right:20px;
+top:200px;
+background:rgba(0,0,0,.5);
+padding:10px;
+border-radius:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<div id="ui">
+<div id="timer">⏱ 60</div>
+<div id="score">Score: 0</div>
+</div>
+
+<div id="food">🍜</div>
+
+<div id="answers">
+<div class="left">🟢 กินได้บ่อย</div>
+<div class="right">🔴 กินแต่น้อย</div>
+</div>
+
+<div id="leaderboard">
+🏆 Leaderboard
+<div id="lb"></div>
+</div>
+
+<script>
+
+const foods=[
+{name:"🥗 สลัด",good:true},
+{name:"🍎 แอปเปิ้ล",good:true},
+{name:"🥦 บรอกโคลี",good:true},
+{name:"🍌 กล้วย",good:true},
+{name:"🍚 ข้าวกล้อง",good:true},
+{name:"🐟 ปลา",good:true},
+{name:"🥬 ผักบุ้ง",good:true},
+{name:"🥕 แครอท",good:true},
+{name:"🍳 ไข่ต้ม",good:true},
+{name:"🍠 มันหวาน",good:true},
+
+{name:"🍟 เฟรนช์ฟราย",good:false},
+{name:"🍕 พิซซ่า",good:false},
+{name:"🍔 เบอร์เกอร์",good:false},
+{name:"🍗 ไก่ทอด",good:false},
+{name:"🧋 ชานมไข่มุก",good:false},
+{name:"🍩 โดนัท",good:false},
+{name:"🍫 ช็อกโกแลต",good:false},
+{name:"🍜 มาม่า",good:false},
+{name:"🍰 เค้ก",good:false},
+{name:"🍭 ลูกอม",good:false}
+]
+
+let score=0
+let time=60
+let current
+
+const foodDiv=document.getElementById("food")
+const scoreDiv=document.getElementById("score")
+const timerDiv=document.getElementById("timer")
+
+function nextFood(){
+current=foods[Math.floor(Math.random()*foods.length)]
+foodDiv.innerHTML=current.name
+}
+
+nextFood()
+
+setInterval(()=>{
+
+time--
+timerDiv.innerHTML="⏱ "+time
+
+if(time<=0){
+alert("หมดเวลา คะแนน "+score)
+location.reload()
+}
+
+},1000)
+
+function answer(left){
+
+if(left && current.good){
+score++
+correctSound()
+}
+else if(!left && !current.good){
+score++
+correctSound()
+}
+else{
+wrongSound()
+}
+
+scoreDiv.innerHTML="Score: "+score
+nextFood()
+
+}
+
+function correctSound(){
+let a=new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg")
+a.play()
+}
+
+function wrongSound(){
+let a=new Audio("https://actions.google.com/sounds/v1/cartoon/boing.ogg")
+a.play()
+}
+
+
+const video=document.getElementById("video")
+const canvas=document.getElementById("canvas")
+const ctx=canvas.getContext("2d")
+
+canvas.width=window.innerWidth
+canvas.height=window.innerHeight
+
+navigator.mediaDevices.getUserMedia({video:true})
+.then(stream=>{
+video.srcObject=stream
+})
+
+const pose=new Pose({
+locateFile:(file)=>{
+return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+}
+})
+
+pose.setOptions({
+modelComplexity:0,
+smoothLandmarks:true,
+enableSegmentation:false,
+minDetectionConfidence:0.5,
+minTrackingConfidence:0.5
+})
+
+pose.onResults(results=>{
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+if(results.poseLandmarks){
+
+const nose=results.poseLandmarks[0]
+
+let x=(1-nose.x)*canvas.width
+let y=nose.y*canvas.height
+
+ctx.beginPath()
+ctx.arc(x,y,20,0,Math.PI*2)
+ctx.fillStyle="yellow"
+ctx.fill()
+
+if(x<canvas.width*0.3){
+answer(true)
+}
+
+if(x>canvas.width*0.7){
+answer(false)
+}
+
+}
+
+})
+
+const camera=new Camera(video,{
+onFrame:async()=>{
+await pose.send({image:video})
+},
+width:1280,
+height:720
+})
+
+camera.start()
+
+</script>
+
+</body>
+</html>
